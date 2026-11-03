@@ -707,9 +707,17 @@ def window(args):
 
             if mesh.num_vn > 0 and args.fill_object:
                 # Preparar iluminación básica (se activa/desactiva con 'U')
-                glLightfv(GL_LIGHT0, GL_POSITION, (0.0, 0.0, 1.0, 0.0))
-                glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.6, 0.85, 0.6, 1.0))
-                glLightfv(GL_LIGHT0, GL_AMBIENT, (0.15, 0.15, 0.15, 1.0))
+                glLightModeli(GL_LIGHT_MODEL_TWO_SIDE, GL_TRUE)
+                #glLightfv(GL_LIGHT0, GL_POSITION, (0.0, 0.0, 1.0, 0.0))
+                glLightfv(GL_LIGHT0, GL_POSITION, (0.3, 0.6, 1.0, 0.0))
+                glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.90, 0.90, 0.90, 1.0))
+                glLightfv(GL_LIGHT0, GL_AMBIENT, (0.25, 0.25, 0.25, 1.0))
+   
+                #glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.6, 0.85, 0.6, 1.0))#
+                #glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.90, 0.90, 0.90, 1.0))
+                #glLightfv(GL_LIGHT0, GL_AMBIENT, (0.15, 0.15, 0.15, 1.0))#
+                #glLightfv(GL_LIGHT0, GL_AMBIENT, (0.25, 0.25, 0.25, 1.0))
+                #glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.90, 0.90, 0.90, 1.0))
                 glEnable(GL_COLOR_MATERIAL)
                 glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE)
                 glEnable(GL_NORMALIZE)      # el glScalef (p. ej. -scl 0.001) encoge las normales
