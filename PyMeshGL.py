@@ -725,11 +725,11 @@ def window(args):
 
             text_pos1 = text_pos(args.window_height, 570)
             text_pos2 = text_pos(args.window_height, 550)
-            text_pos3 = text_pos(args.window_height, 530)
+            text_pos3 = text_pos(args.window_height, 530)   # modo de rotación
             text_pos4 = text_pos(args.window_height, 510)
             text_pos5 = text_pos(args.window_height, 490)
             text_pos6 = text_pos(args.window_height, 470)
-            text_pos7 = text_pos(args.window_height, 450)    # modo de rotación
+            text_pos7 = text_pos(args.window_height, 450)    
             text_pos8 = text_pos(args.window_height, 430)
             text_pos9 = text_pos(args.window_height, 410)
             text_pos10 = text_pos(args.window_height, 390)
@@ -961,11 +961,12 @@ def window(args):
                     drawText(font, 20, text_pos1, f'Model: {model_name}', fg, text_bg)
                     drawText(font, 20, text_pos2, f'Scale: {round(scale, 6)}', fg, text_bg)
                     view_mode = "Orthographic" if is_ortho else "Perspective"
-                    drawText(font, 20, text_pos3, f'View: {view_mode}', fg, text_bg)
-                    drawText(font, 20, text_pos4, f'Num Verts: {mesh.num_verts}', fg, text_bg)
-                    drawText(font, 20, text_pos5, f'Num Faces: {mesh.num_faces}', fg, text_bg)
-                    drawText(font, 20, text_pos6, f'Num Edges: {mesh.num_edges}', fg, text_bg)
-                    drawText(font, 20, text_pos7, f'Rotation: {"Quaternion" if use_quat else "Euler"} (Q)', fg, text_bg)
+                    drawText(font, 20, text_pos3, f'Rotation Mode: {"Quaternion" if use_quat else "Euler"} (Q)', fg, text_bg)
+                    drawText(font, 20, text_pos4, f'View: {view_mode}', fg, text_bg)
+                    drawText(font, 20, text_pos5, f'Num Verts: {mesh.num_verts}', fg, text_bg)
+                    drawText(font, 20, text_pos6, f'Num Faces: {mesh.num_faces}', fg, text_bg)
+                    drawText(font, 20, text_pos7, f'Num Edges: {mesh.num_edges}', fg, text_bg)
+                    #drawText(font, 20, text_pos7, f'Rotation: {"Quaternion" if use_quat else "Euler"} (Q)', fg, text_bg)
                     slot = 0
                     if mesh.num_vt > 0:
                         drawText(font, 20, vnvt[slot], f'Num VT (tex coords): {mesh.num_vt}', fg, text_bg)
