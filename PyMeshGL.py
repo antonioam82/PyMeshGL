@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import pygame
 from pygame.locals import *
 from OpenGL.GL import *
@@ -425,6 +424,7 @@ def show_controls():
     print("  - 'R' Key: Reset the scene rotation and scaling")
     print("  - 'M' Key: Rotate the scene counterclockwise around the Z-axis")
     print("  - 'N' Key: Rotate the scene clockwise around the Z-axis")
+    print("  - 'Q' Key: Toggle between quaternion and Euler-angle rotation")
 
     print("\nView Controls:")
     print("  - 'T' Key: Set top (zenith) view")
@@ -499,6 +499,54 @@ def create_rotation_quaternion(angle, x, y, z):
     half_angle = math.radians(angle) / 2.0
     sin_half_angle = math.sin(half_angle)
     return Quaternion(math.cos(half_angle), x * sin_half_angle, y * sin_half_angle, z * sin_half_angle)
+
+
+# ----------------------------------------------------------------------------
+# Rotación alternativa con ángulos de Euler (tecla 'Q') y conversiones
+# ----------------------------------------------------------------------------
+# Vistas predefinidas: tecla -> (ángulo, eje x, eje y, eje z) del cuaternio equivalente
+VIEW_ROTATIONS = {
+    pygame.K_t: (-90, 1, 0, 0),   # cenital
+    pygame.K_b: (90, 1, 0, 0),    # inferior
+    pygame.K_j: (90, 0, 1, 0),    # derecha
+    pygame.K_l: (-90, 0, 1, 0),   # izquierda
+    pygame.K_g: (0, 0, 1, 0),     # frontal
+    pygame.K_k: (180, 0, 1, 0),   # trasera
+}
+
+
+def euler_matrix(ax, ay, az):
+    """Rx(ax)·Ry(ay)·Rz(az), en grados: lo mismo que producen tres glRotatef seguidos."""
+    a, b, c = np.radians([ax, ay, az])
+    ca, sa, cb, sb, cc, sc = np.cos(a), np.sin(a), np.cos(b), np.sin(b), np.cos(c), np.sin(c)
+    return np.array([[cb * cc,             -cb * sc,              sb      ],
+                     [ca * sc + sa * sb * cc,  ca * cc - sa * sb * sc, -sa * cb],
+                     [sa * sc - ca * sb * cc,  sa * cc + ca * sb * sc,  ca * cb]])
+
+
+def matrix_to_euler(R):
+    """Inversa de euler_matrix: devuelve [ax, ay, az] en grados."""
+    sb = max(-1.0, min(1.0, float(R[0, 2])))
+    b = math.asin(sb)
+    if abs(sb) < 0.999999:
+        a = math.atan2(-R[1, 2], R[2, 2])
+        c = math.atan2(-R[0, 1], R[0, 0])
+    else:                                   # gimbal lock: ax y az giran sobre el mismo eje
+        a = math.atan2(R[2, 1], R[1, 1])
+        c = 0.0
+    return [math.degrees(a), math.degrees(b), math.degrees(c)]
+
+
+def quaternion_to_euler(q):
+    # glMultMatrixf lee el array por columnas, así que OpenGL aplica la TRANSPUESTA de to_matrix()
+    return matrix_to_euler(q.to_matrix()[:3, :3].T)
+
+
+def euler_to_quaternion(ax, ay, az):
+    qg = (create_rotation_quaternion(ax, 1, 0, 0) *
+          create_rotation_quaternion(ay, 0, 1, 0) *
+          create_rotation_quaternion(az, 0, 0, 1))
+    return Quaternion(qg.w, -qg.x, -qg.y, -qg.z)     # conjugado: deshace la transposición
 
 
 # ----------------------------------------------------------------------------
@@ -681,10 +729,11 @@ def window(args):
             text_pos4 = text_pos(args.window_height, 510)
             text_pos5 = text_pos(args.window_height, 490)
             text_pos6 = text_pos(args.window_height, 470)
-            text_pos7 = text_pos(args.window_height, 450)
+            text_pos7 = text_pos(args.window_height, 450)    # modo de rotación
             text_pos8 = text_pos(args.window_height, 430)
             text_pos9 = text_pos(args.window_height, 410)
-            vnvt = [text_pos7, text_pos8, text_pos9]
+            text_pos10 = text_pos(args.window_height, 390)
+            vnvt = [text_pos8, text_pos9, text_pos10]
 
             display = (args.window_width, args.window_height)
 
@@ -712,7 +761,7 @@ def window(args):
                 glLightfv(GL_LIGHT0, GL_POSITION, (0.3, 0.6, 1.0, 0.0))
                 glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.90, 0.90, 0.90, 1.0))
                 glLightfv(GL_LIGHT0, GL_AMBIENT, (0.25, 0.25, 0.25, 1.0))
-   
+
                 #glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.6, 0.85, 0.6, 1.0))#
                 #glLightfv(GL_LIGHT0, GL_DIFFUSE, (0.90, 0.90, 0.90, 1.0))
                 #glLightfv(GL_LIGHT0, GL_AMBIENT, (0.15, 0.15, 0.15, 1.0))#
@@ -745,6 +794,8 @@ def window(args):
             setup_view_perspective(display)
 
             quaternion = Quaternion(1, 0, 0, 0)
+            euler = [0.0, 0.0, 0.0]      # ángulos de Euler en grados (X, Y, Z)
+            use_quat = True              # True = cuaterniones, False = Euler (tecla 'Q')
 
             dragging = False
             last_mouse_pos = (0, 0)
@@ -776,6 +827,7 @@ def window(args):
 
                         elif event.key == pygame.K_r:
                             quaternion = Quaternion(1, 0, 0, 0)
+                            euler = [0.0, 0.0, 0.0]
                             scale = args.scale
                             dragging = False
                             last_mouse_pos = (0, 0)
@@ -790,30 +842,18 @@ def window(args):
                             else:
                                 setup_view_perspective(display)
 
-                        elif event.key == pygame.K_t:
-                            quaternion = Quaternion(1, 0, 0, 0)
-                            rotation = create_rotation_quaternion(-90, 1, 0, 0)
-                            quaternion = quaternion * rotation
-                        elif event.key == pygame.K_b:
-                            quaternion = Quaternion(1, 0, 0, 0)
-                            rotation = create_rotation_quaternion(90, 1, 0, 0)
-                            quaternion = quaternion * rotation
-                        elif event.key == pygame.K_j:
-                            quaternion = Quaternion(1, 0, 0, 0)
-                            rotation = create_rotation_quaternion(90, 0, 1, 0)
-                            quaternion = quaternion * rotation
-                        elif event.key == pygame.K_l:
-                            quaternion = Quaternion(1, 0, 0, 0)
-                            rotation = create_rotation_quaternion(-90, 0, 1, 0)
-                            quaternion = quaternion * rotation
-                        elif event.key == pygame.K_g:
-                            quaternion = Quaternion(1, 0, 0, 0)
-                            rotation = create_rotation_quaternion(0, 0, 1, 0)
-                            quaternion = quaternion * rotation
-                        elif event.key == pygame.K_k:
-                            quaternion = Quaternion(1, 0, 0, 0)
-                            rotation = create_rotation_quaternion(180, 0, 1, 0)
-                            quaternion = quaternion * rotation
+                        elif event.key == pygame.K_q:
+                            # al cambiar de modo se convierte la orientación actual para que no haya saltos
+                            if use_quat:
+                                euler = quaternion_to_euler(quaternion)
+                            else:
+                                quaternion = euler_to_quaternion(*euler)
+                            use_quat = not use_quat
+
+                        elif event.key in VIEW_ROTATIONS:
+                            quaternion = create_rotation_quaternion(*VIEW_ROTATIONS[event.key])
+                            if not use_quat:
+                                euler = quaternion_to_euler(quaternion)
 
                     elif event.type == pygame.MOUSEWHEEL:
                         zoom_factor = 1.08 if event.y > 0 else (1 / 1.08 if event.y < 0 else 1.0)
@@ -839,34 +879,53 @@ def window(args):
                             translation[1] -= dy * 0.01
                         if rotating:
                             mouse_rot_speed = 120.0 * dt
-                            angle_x = dy * -mouse_rot_speed * 0.1
-                            angle_y = dx * -mouse_rot_speed * 0.1
-                            qx = create_rotation_quaternion(angle_x, 1, 0, 0)
-                            qy = create_rotation_quaternion(angle_y, 0, 1, 0)
-                            quaternion = quaternion * qx * qy
+                            if use_quat:
+                                angle_x = dy * -mouse_rot_speed * 0.1
+                                angle_y = dx * -mouse_rot_speed * 0.1
+                                qx = create_rotation_quaternion(angle_x, 1, 0, 0)
+                                qy = create_rotation_quaternion(angle_y, 0, 1, 0)
+                                quaternion = quaternion * qx * qy
+                            else:
+                                euler[0] += dy * mouse_rot_speed * 0.1
+                                euler[1] += dx * mouse_rot_speed * 0.1
 
                         last_mouse_pos = (mouse_x, mouse_y)
 
                 key = pygame.key.get_pressed()
 
-                if key[pygame.K_UP]:
-                    rotation = create_rotation_quaternion(rot_speed, 1, 0, 0)
-                    quaternion = quaternion * rotation
-                if key[pygame.K_DOWN]:
-                    rotation = create_rotation_quaternion(-rot_speed, 1, 0, 0)
-                    quaternion = quaternion * rotation
-                if key[pygame.K_RIGHT]:
-                    rotation = create_rotation_quaternion(-rot_speed, 0, 1, 0)
-                    quaternion = quaternion * rotation
-                if key[pygame.K_LEFT]:
-                    rotation = create_rotation_quaternion(rot_speed, 0, 1, 0)
-                    quaternion = quaternion * rotation
-                if key[pygame.K_m]:
-                    rotation = create_rotation_quaternion(rot_speed, 0, 0, 1)
-                    quaternion = quaternion * rotation
-                if key[pygame.K_n]:
-                    rotation = create_rotation_quaternion(-rot_speed, 0, 0, 1)
-                    quaternion = quaternion * rotation
+                if use_quat:
+                    if key[pygame.K_UP]:
+                        rotation = create_rotation_quaternion(rot_speed, 1, 0, 0)
+                        quaternion = quaternion * rotation
+                    if key[pygame.K_DOWN]:
+                        rotation = create_rotation_quaternion(-rot_speed, 1, 0, 0)
+                        quaternion = quaternion * rotation
+                    if key[pygame.K_RIGHT]:
+                        rotation = create_rotation_quaternion(-rot_speed, 0, 1, 0)
+                        quaternion = quaternion * rotation
+                    if key[pygame.K_LEFT]:
+                        rotation = create_rotation_quaternion(rot_speed, 0, 1, 0)
+                        quaternion = quaternion * rotation
+                    if key[pygame.K_m]:
+                        rotation = create_rotation_quaternion(rot_speed, 0, 0, 1)
+                        quaternion = quaternion * rotation
+                    if key[pygame.K_n]:
+                        rotation = create_rotation_quaternion(-rot_speed, 0, 0, 1)
+                        quaternion = quaternion * rotation
+                else:
+                    if key[pygame.K_UP]:
+                        euler[0] -= rot_speed
+                    if key[pygame.K_DOWN]:
+                        euler[0] += rot_speed
+                    if key[pygame.K_RIGHT]:
+                        euler[1] += rot_speed
+                    if key[pygame.K_LEFT]:
+                        euler[1] -= rot_speed
+                    if key[pygame.K_m]:
+                        euler[2] -= rot_speed
+                    if key[pygame.K_n]:
+                        euler[2] += rot_speed
+
                 if key[pygame.K_z]:
                     scale -= args.zoom_rate * (dt / (1 / 60))
                 if key[pygame.K_x]:
@@ -885,8 +944,12 @@ def window(args):
 
                 glTranslatef(translation[0], translation[1], 0)
 
-                rotation_matrix = quaternion.to_matrix()
-                glMultMatrixf(rotation_matrix)
+                if use_quat:
+                    glMultMatrixf(quaternion.to_matrix())
+                else:
+                    glRotatef(euler[0], 1, 0, 0)
+                    glRotatef(euler[1], 0, 1, 0)
+                    glRotatef(euler[2], 0, 0, 1)
 
                 glScalef(scale, scale, scale)
                 model.draw(edge_color, args.line_width, use_normals, factor, units)
@@ -902,6 +965,7 @@ def window(args):
                     drawText(font, 20, text_pos4, f'Num Verts: {mesh.num_verts}', fg, text_bg)
                     drawText(font, 20, text_pos5, f'Num Faces: {mesh.num_faces}', fg, text_bg)
                     drawText(font, 20, text_pos6, f'Num Edges: {mesh.num_edges}', fg, text_bg)
+                    drawText(font, 20, text_pos7, f'Rotation: {"Quaternion" if use_quat else "Euler"} (Q)', fg, text_bg)
                     slot = 0
                     if mesh.num_vt > 0:
                         drawText(font, 20, vnvt[slot], f'Num VT (tex coords): {mesh.num_vt}', fg, text_bg)
