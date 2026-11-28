@@ -961,7 +961,7 @@ def window(args):
                     drawText(font, 20, text_pos1, f'Model: {model_name}', fg, text_bg)
                     drawText(font, 20, text_pos2, f'Scale: {round(scale, 6)}', fg, text_bg)
                     view_mode = "Orthographic" if is_ortho else "Perspective"
-                    drawText(font, 20, text_pos3, f'Rotation Mode: {"Quaternion" if use_quat else "Euler"} (Q)', fg, text_bg)
+                    drawText(font, 20, text_pos3, f'Rotation Mode: {"Quaternion" if use_quat else "Euler"}', fg, text_bg)
                     drawText(font, 20, text_pos4, f'View: {view_mode}', fg, text_bg)
                     drawText(font, 20, text_pos5, f'Num Verts: {mesh.num_verts}', fg, text_bg)
                     drawText(font, 20, text_pos6, f'Num Faces: {mesh.num_faces}', fg, text_bg)
